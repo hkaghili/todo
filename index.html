@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Todo List</title>
+
+  <!-- PHONE APP: name, icon and colors used when it's added to a phone's home screen -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Todo">
+  <meta name="theme-color" content="#1f5fbf">
+
+  <!-- THE LOOK: colors, sizes and spacing -->
+  <style>
+    body {
+      font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+      font-size: 20px;
+      background: #f4f1ea;
+      color: #222;
+      margin: 0;
+      padding: 40px 16px;
+    }
+    .card {
+      max-width: 560px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+    h1 {
+      margin: 0 0 20px;
+      font-size: 32px;
+      color: #1f5fbf;
+    }
+    form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input[type="text"] {
+      flex: 1;
+      font-size: 20px;
+      padding: 10px 12px;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #2b7a4b;
+    }
+    button.add {
+      font-size: 20px;
+      padding: 10px 20px;
+      background: #2b7a4b;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 4px;
+      border-bottom: 1px solid #eee;
+    }
+    li input[type="checkbox"] {
+      width: 24px;
+      height: 24px;
+      cursor: pointer;
+    }
+    li label {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+    }
+    li span {
+      flex: 1;
+      word-break: break-word;
+    }
+    li.done span {
+      text-decoration: line-through;
+      color: #999;
+    }
+    button.delete {
+      font-size: 20px;
+      background: none;
+      border: none;
+      color: #b33;
+      cursor: pointer;
+      padding: 4px 8px;
+      min-width: 44px;   /* big enough to tap with a finger */
+      min-height: 44px;
+    }
+    .empty {
+      color: #888;
+      text-align: center;
+      padding: 20px 0;
+    }
+    .warning {
+      display: none;
+      background: #fdecea;
+      color: #8a1c1c;
+      border: 1px solid #f5c2c0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 20px;
+      font-size: 17px;
+    }
+    .actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    button.whatsapp {
+      font-size: 18px;
+      padding: 8px 18px;
+      background: #25d366;
+      color: #fff;
+      border: 2px solid #25d366;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.print {
+      font-size: 18px;
+      padding: 8px 18px;
+      background: #fff;
+      color: #1f5fbf;
+      border: 2px solid #1f5fbf;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    /* When printing: hide the typing box and buttons, keep just the list */
+    @media print {
+      body {
+        background: #fff;
+        padding: 0;
+      }
+      .card {
+        box-shadow: none;
+        padding: 0;
+      }
+      form, button.delete, .actions, .warning, .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- THE CONTENT: what you see on the page -->
+  <div class="card">
+    <h1>My Todo List</h1>
+    <p class="warning" id="save-warning">
+      Warning: this browser window isn't letting the list save.
+      Your tasks will be lost when you close it. (This often happens in a private window.)
+    </p>
+    <form id="add-form">
+      <input type="text" id="new-task" placeholder="Type a task..." autofocus>
+      <button type="submit" class="add">Add</button>
+    </form>
+    <ul id="task-list"></ul>
+    <p class="empty" id="empty-message">No tasks yet.<span class="no-print"> Add one above!</span></p>
+    <div class="actions">
+      <button type="button" class="print" onclick="window.print()">Print list</button>
+      <button type="button" class="whatsapp" id="share-whatsapp">Share on WhatsApp</button>
+    </div>
+  </div>
+
+  <!-- THE BEHAVIOR: what happens when you add, tick or delete -->
+  <script>
+    const form = document.getElementById("add-form");
+    const input = document.getElementById("new-task");
+    const list = document.getElementById("task-list");
+    const emptyMessage = document.getElementById("empty-message");
+    const saveWarning = document.getElementById("save-warning");
+
+    // Load saved tasks from this browser (or start with an empty list)
+    function load() {
+      try {
+        return JSON.parse(localStorage.getItem("my-tasks")) || [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    // Make a new id: a short code that's different for every task
+    function newId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
+    // Every task has its own id, so it can be found again even if the list changes
+    // in another tab, or two tasks have the same words. Tasks saved before ids
+    // existed get one here, and the list is saved so every tab uses the same ids.
+    function addMissingIds() {
+      let added = false;
+      tasks.forEach(function (task) {
+        if (!task.id) {
+          task.id = newId();
+          added = true;
+        }
+      });
+      if (added) save();
+    }
+
+    // Save tasks in this browser so they are remembered next time.
+    // If saving fails, show a warning so tasks aren't lost by surprise.
+    let savingWorks = true;
+    function save() {
+      try {
+        localStorage.setItem("my-tasks", JSON.stringify(tasks));
+        savingWorks = true;
+        saveWarning.style.display = "none";
+      } catch (e) {
+        savingWorks = false;
+        saveWarning.style.display = "block";
+      }
+    }
+
+    // Pick up the latest saved list, which may have been changed in another tab or window.
+    // Skipped if saving isn't working here: then the saved copy is out of date,
+    // and the list on this page is the one to keep.
+    function reload() {
+      if (savingWorks) {
+        tasks = load();
+        addMissingIds();
+      }
+    }
+
+    // Find where a task is in the list now, by its id. Gives -1 if it's no longer there
+    // (for example, it was deleted in another tab).
+    function findTask(id) {
+      return tasks.findIndex(function (t) { return t.id === id; });
+    }
+
+    let tasks = load();
+    addMissingIds();
+
+    // If the list is changed in another tab, pick up those changes here
+    window.addEventListener("storage", function (event) {
+      if (event.key === "my-tasks") {
+        reload();
+        show();
+      }
+    });
+
+    // If this page comes back with the Back button, it may be showing an old list
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted) {
+        reload();
+        show();
+      }
+    });
+
+    // Redraw the list on the page
+    function show() {
+      list.innerHTML = "";
+      tasks.forEach(function (task) {
+        const item = document.createElement("li");
+        if (task.done) item.className = "done";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = task.done;
+        checkbox.addEventListener("change", function () {
+          // Start from the latest saved list, so changes made in another tab aren't lost
+          reload();
+          const position = findTask(task.id);
+          if (position !== -1) tasks[position].done = checkbox.checked;
+          save();
+          show();
+        });
+
+        const text = document.createElement("span");
+        text.textContent = task.text;
+
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete";
+        deleteButton.textContent = "✕";
+        deleteButton.title = "Delete this task";
+        deleteButton.addEventListener("click", function () {
+          if (!confirm('Delete "' + task.text + '"?')) return;
+
+          // While the question was on screen, the list may have been changed in another tab.
+          // Wait a moment so the browser can catch up on those changes, then start again
+          // from the latest saved list so they aren't lost.
+          setTimeout(function () {
+            reload();
+
+            // Find the task again: it may have moved, or already been deleted in the other tab.
+            const position = findTask(task.id);
+            if (position !== -1) tasks.splice(position, 1);
+
+            save();
+            show();
+          }, 0);
+        });
+
+        // Wrapping the box and words together means clicking the words ticks the box too
+        const label = document.createElement("label");
+        label.append(checkbox, text);
+
+        item.append(label, deleteButton);
+        list.appendChild(item);
+      });
+      emptyMessage.style.display = tasks.length === 0 ? "block" : "none";
+    }
+
+    // Add a new task when you press Return or click "Add"
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (text === "") return;
+      // Start from the latest saved list, so changes made in another tab aren't lost
+      reload();
+      tasks.push({ id: newId(), text: text, done: false });
+      input.value = "";
+      save();
+      show();
+    });
+
+    // Share the list on WhatsApp: opens WhatsApp with the list typed out,
+    // ready for you to pick who to send it to
+    document.getElementById("share-whatsapp").addEventListener("click", function () {
+      if (tasks.length === 0) {
+        alert("Your list is empty. Add a task first.");
+        return;
+      }
+      let message = "My Todo List\n\n";
+      tasks.forEach(function (task) {
+        message += (task.done ? "✅ " : "⬜ ") + task.text + "\n";
+      });
+      window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank");
+    });
+
+    show();
+
+    // Start the offline helper (sw.js), so the app still opens without internet.
+    // It only works on a real website, so it's skipped when the file is opened from Finder.
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+  </script>
+</body>
+</html>
