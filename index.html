@@ -44,6 +44,7 @@
     }
     input[type="text"] {
       flex: 1;
+      min-width: 0;   /* lets the box shrink on narrow phone screens, so Add stays inside */
       font-size: 20px;
       padding: 10px 12px;
       border: 2px solid #ccc;
@@ -54,6 +55,7 @@
       border-color: #2b7a4b;
     }
     button.add {
+      flex: none;   /* never squash the Add button */
       font-size: 20px;
       padding: 10px 20px;
       background: #2b7a4b;
@@ -118,7 +120,10 @@
        The left margin lines them up with the task's words. */
     .when {
       flex-basis: 100%;
-      margin: -6px 0 0 38px;
+      min-width: 0;
+      box-sizing: border-box;   /* the indent counts inside the width, so it can't stick out */
+      margin-top: -6px;
+      padding-left: 38px;
       font-size: 16px;
       color: #555;
     }
@@ -128,19 +133,23 @@
     .when a {
       margin-left: 12px;
       color: #1f5fbf;
-      white-space: nowrap;
     }
     .when-editor {
       flex-basis: 100%;
-      margin: 0 0 0 38px;
+      min-width: 0;   /* fit the card, even if the date picker would like to be wider */
+      box-sizing: border-box;
+      padding-left: 38px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
     }
     .when-editor input {
-      font-size: 18px;
-      padding: 8px 10px;
+      min-width: 0;   /* may shrink to fit a narrow screen */
+      max-width: 100%;
+      box-sizing: border-box;
+      font-size: 16px;   /* 16px or more stops the iPhone from zooming in */
+      padding: 8px;
       border: 2px solid #ccc;
       border-radius: 8px;
     }
@@ -217,6 +226,16 @@
       border: 2px solid #1f5fbf;
       border-radius: 8px;
       cursor: pointer;
+    }
+
+    /* On narrow phone screens, use less empty space around the card */
+    @media (max-width: 480px) {
+      body {
+        padding: 16px 10px;
+      }
+      .card {
+        padding: 20px 16px;
+      }
     }
 
     /* When printing: hide the typing box and buttons, keep just the list */
