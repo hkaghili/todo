@@ -69,6 +69,7 @@
     }
     li {
       display: flex;
+      flex-wrap: wrap;   /* lets the date and time sit on their own line under the task */
       align-items: center;
       gap: 14px;
       padding: 12px 4px;
@@ -103,6 +104,79 @@
       padding: 4px 8px;
       min-width: 44px;   /* big enough to tap with a finger */
       min-height: 44px;
+    }
+    button.calendar {
+      font-size: 20px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px 8px;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    /* The date and time under a task, and the box for choosing it.
+       The left margin lines them up with the task's words. */
+    .when {
+      flex-basis: 100%;
+      margin: -6px 0 0 38px;
+      font-size: 16px;
+      color: #555;
+    }
+    li.done .when {
+      color: #999;
+    }
+    .when a {
+      margin-left: 12px;
+      color: #1f5fbf;
+      white-space: nowrap;
+    }
+    .when-editor {
+      flex-basis: 100%;
+      margin: 0 0 0 38px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .when-editor input {
+      font-size: 18px;
+      padding: 8px 10px;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+    }
+    .when-editor button {
+      font-size: 17px;
+      padding: 8px 14px;
+      min-height: 44px;
+      background: #fff;
+      color: #222;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .when-editor button.save {
+      background: #2b7a4b;
+      border-color: #2b7a4b;
+      color: #fff;
+    }
+    .when-editor button.remove {
+      color: #b33;
+      border-color: #e5b5b5;
+    }
+    .when-problem {
+      flex-basis: 100%;
+      color: #8a1c1c;
+      font-size: 16px;
+    }
+    /* Tip shown in an iPhone's Safari: add the app to the Home Screen first */
+    .tip {
+      background: #eaf1fb;
+      color: #1f3f75;
+      border: 1px solid #c5d6f0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin: 0 0 20px;
+      font-size: 17px;
     }
     .empty {
       color: #888;
@@ -155,7 +229,7 @@
         box-shadow: none;
         padding: 0;
       }
-      form, button.delete, .actions, .warning, .no-print {
+      form, button.delete, button.calendar, .when-editor, .when a, .actions, .warning, .tip, .no-print {
         display: none !important;
       }
     }
@@ -170,6 +244,11 @@
       Warning: this browser window isn't letting the list save.
       Your tasks will be lost when you close it. (This often happens in a private window.)
     </p>
+    <p class="tip" id="install-tip" hidden>
+      Tip: before adding tasks, tap the Share button, then <b>Add to Home Screen</b>.
+      Tasks typed here in Safari stay in Safari, not in the app, and Safari may delete
+      them if you don't visit for a while.
+    </p>
     <form id="add-form">
       <input type="text" id="new-task" placeholder="Type a task..." autofocus>
       <button type="submit" class="add">Add</button>
@@ -182,7 +261,7 @@
     </div>
   </div>
 
-  <!-- THE BEHAVIOR: what happens when you add, tick or delete -->
+  <!-- THE BEHAVIOR: what happens when you add, tick, delete or set a time -->
   <script>
     const form = document.getElementById("add-form");
     const input = document.getElementById("new-task");
@@ -190,13 +269,19 @@
     const emptyMessage = document.getElementById("empty-message");
     const saveWarning = document.getElementById("save-warning");
 
-    // Load saved tasks from this browser (or start with an empty list)
+    // Load saved tasks from this browser (or start with an empty list).
+    // Anything that doesn't look like a task is skipped, so odd saved data can't break the page.
     function load() {
+      let saved;
       try {
-        return JSON.parse(localStorage.getItem("my-tasks")) || [];
+        saved = JSON.parse(localStorage.getItem("my-tasks"));
       } catch (e) {
-        return [];
+        saved = null;
       }
+      if (!Array.isArray(saved)) return [];
+      return saved.filter(function (task) {
+        return task !== null && typeof task === "object" && typeof task.text === "string";
+      });
     }
 
     // Make a new id: a short code that's different for every task
@@ -250,6 +335,160 @@
 
     let tasks = load();
     addMissingIds();
+
+    // ---- Dates and times ----
+    // A task's time is saved as text like "2026-12-15T14:00", in this device's local time.
+
+    // Does this text look like a real date and time, such as "2026-12-15T14:00"?
+    // (The year must have 4 digits from 1000 on, so typing mistakes aren't saved.)
+    function isTime(when) {
+      const m = typeof when === "string" && when.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+      if (!m) return false;
+      const n = m.slice(1).map(Number);
+      return n[0] >= 1000 && n[1] >= 1 && n[1] <= 12 && n[2] >= 1 && n[2] <= 31 &&
+        n[3] <= 23 && n[4] <= 59;
+    }
+
+    // Does this task have a proper date and time?
+    function hasTime(task) {
+      return isTime(task.when);
+    }
+
+    // "2026-12-15T14:00" → a date the browser understands (in local time)
+    function toDate(when) {
+      const n = when.match(/\d+/g).map(Number);
+      return new Date(n[0], n[1] - 1, n[2], n[3], n[4]);
+    }
+
+    // A date → "2026-12-15T14:00"
+    function toWhen(date) {
+      const two = function (x) { return String(x).padStart(2, "0"); };
+      return date.getFullYear() + "-" + two(date.getMonth() + 1) + "-" + two(date.getDate()) +
+        "T" + two(date.getHours()) + ":" + two(date.getMinutes());
+    }
+
+    // "2026-12-15T14:00" → "Mon 15 Dec, 2:00 pm" (written the way this device's language does)
+    function niceTime(when) {
+      return toDate(when).toLocaleString(undefined, {
+        weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"
+      });
+    }
+
+    // A link that opens Google Calendar with this task filled in as a 1-hour event.
+    // The hour is added to the clock time itself (worked out as if in UTC, which has no
+    // clock changes), so the night the clocks go back or forward can't change its length.
+    function googleLink(task) {
+      const n = task.when.match(/\d+/g).map(Number);
+      const start = new Date(Date.UTC(n[0], n[1] - 1, n[2], n[3], n[4]));
+      const end = new Date(start.getTime() + 60 * 60 * 1000);
+      const forGoogle = function (date) {
+        return date.toISOString().slice(0, 16).replace(/[-:]/g, "") + "00";
+      };
+      return "https://www.google.com/calendar/render?action=TEMPLATE" +
+        "&text=" + encodeURIComponent(task.text) +
+        "&dates=" + forGoogle(start) + "/" + forGoogle(end) +
+        "&ctz=" + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone) +
+        "&details=" + encodeURIComponent("From My Todo List");
+    }
+
+    // Which task's date-and-time box is open (null when none is), and the time picked in it
+    // so far. That way a picked time isn't lost if the list is redrawn before Save is pressed.
+    let editingId = null;
+    let editingValue = null;
+
+    function openEditor(id) {
+      editingId = id;
+      editingValue = null;
+      show();
+    }
+
+    function closeEditor() {
+      editingId = null;
+      editingValue = null;
+      show();
+    }
+
+    // Put keyboard focus back on a task's 📅 button after the list is redrawn
+    function focusCalendarButton(id) {
+      const button = Array.from(list.querySelectorAll("button.calendar")).find(function (b) {
+        return b.dataset.id === String(id);
+      });
+      if (button) button.focus();
+    }
+
+    // The box for choosing a task's date and time
+    function makeEditor(task) {
+      const box = document.createElement("div");
+      box.className = "when-editor";
+
+      const picker = document.createElement("input");
+      picker.type = "datetime-local";
+      picker.setAttribute("aria-label", "Date and time for: " + task.text);
+      if (editingValue !== null) {
+        picker.value = editingValue;   // what was picked before the list was redrawn
+      } else if (hasTime(task)) {
+        picker.value = task.when.slice(0, 16);
+      } else {
+        const next = new Date();   // start at the next whole hour
+        next.setHours(next.getHours() + 1, 0, 0, 0);
+        picker.value = toWhen(next);
+      }
+      picker.addEventListener("input", function () { editingValue = picker.value; });
+      picker.addEventListener("change", function () { editingValue = picker.value; });
+
+      // Shown if Save is pressed without a proper date and time
+      const problem = document.createElement("div");
+      problem.className = "when-problem";
+      problem.textContent = "Please choose a full date and time (with a 4-digit year).";
+      problem.hidden = true;
+
+      // Change this task's time (or remove it when "when" is null), then close the box
+      function setTime(when) {
+        reload();
+        const position = findTask(task.id);
+        if (position !== -1) {
+          if (when) tasks[position].when = when;
+          else delete tasks[position].when;
+        }
+        editingId = null;
+        editingValue = null;
+        save();
+        show();
+        focusCalendarButton(task.id);
+      }
+
+      const saveButton = document.createElement("button");
+      saveButton.className = "save";
+      saveButton.textContent = "Save";
+      saveButton.addEventListener("click", function () {
+        const when = picker.value.slice(0, 16);
+        if (isTime(when)) {
+          setTime(when);
+        } else {
+          problem.hidden = false;
+          picker.focus();
+        }
+      });
+      box.append(picker, saveButton);
+
+      if (hasTime(task)) {
+        const removeButton = document.createElement("button");
+        removeButton.className = "remove";
+        removeButton.textContent = "Remove time";
+        removeButton.addEventListener("click", function () { setTime(null); });
+        box.appendChild(removeButton);
+      }
+
+      const cancelButton = document.createElement("button");
+      cancelButton.textContent = "Cancel";
+      cancelButton.addEventListener("click", function () {
+        closeEditor();
+        focusCalendarButton(task.id);
+      });
+      box.append(cancelButton, problem);
+
+      return box;
+    }
 
     // If the list is changed in another tab, pick up those changes here
     window.addEventListener("storage", function (event) {
@@ -315,7 +554,42 @@
         const label = document.createElement("label");
         label.append(checkbox, text);
 
-        item.append(label, deleteButton);
+        // The 📅 button opens (or closes) the box for choosing a date and time
+        const calendarButton = document.createElement("button");
+        calendarButton.className = "calendar";
+        calendarButton.textContent = "📅";
+        calendarButton.title = "Set a date and time";
+        calendarButton.dataset.id = task.id;
+        calendarButton.setAttribute("aria-label", "Set a date and time for: " + task.text);
+        calendarButton.setAttribute("aria-expanded", editingId === task.id ? "true" : "false");
+        calendarButton.addEventListener("click", function () {
+          if (editingId === task.id) {
+            closeEditor();
+            focusCalendarButton(task.id);
+          } else {
+            openEditor(task.id);
+            const picker = list.querySelector(".when-editor input");
+            if (picker) picker.focus();
+          }
+        });
+
+        item.append(label, calendarButton, deleteButton);
+
+        // The date and time under the task, with a link to add it to Google Calendar
+        if (hasTime(task)) {
+          const when = document.createElement("div");
+          when.className = "when";
+          const link = document.createElement("a");
+          link.href = googleLink(task);
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = "Add to Google Calendar";
+          when.append(niceTime(task.when), link);
+          item.appendChild(when);
+        }
+
+        if (editingId === task.id) item.appendChild(makeEditor(task));
+
         list.appendChild(item);
       });
       emptyMessage.style.display = tasks.length === 0 ? "block" : "none";
@@ -343,17 +617,37 @@
       }
       let message = "My Todo List\n\n";
       tasks.forEach(function (task) {
-        message += (task.done ? "✅ " : "⬜ ") + task.text + "\n";
+        message += (task.done ? "✅ " : "⬜ ") + task.text;
+        if (hasTime(task)) message += " (" + niceTime(task.when) + ")";
+        message += "\n";
       });
       window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank");
     });
 
     show();
 
-    // Start the offline helper (sw.js), so the app still opens without internet.
-    // It only works on a real website, so it's skipped when the file is opened from Finder.
-    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-      navigator.serviceWorker.register("sw.js").catch(function () {});
+    // The phone-app extras only work on a real website, so they're skipped when the file
+    // is opened from Finder.
+    if (location.protocol.startsWith("http")) {
+      // Start the offline helper (sw.js), so the app still opens without internet
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      }
+
+      // When running as a home-screen app, ask the phone to keep its saved tasks safe
+      const installed = navigator.standalone === true ||
+        window.matchMedia("(display-mode: standalone)").matches;
+      if (installed && navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(function () {});
+      }
+
+      // In Safari on an iPhone or iPad (not the home-screen app), suggest adding the app
+      // to the Home Screen first: the app has its own storage, separate from Safari's
+      const appleDevice = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+      if (appleDevice && navigator.standalone === false) {
+        document.getElementById("install-tip").hidden = false;
+      }
     }
   </script>
 </body>
