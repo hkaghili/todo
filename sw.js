@@ -6,9 +6,15 @@
 const CACHE = "my-todo-list";
 const FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
-// First time: save a copy of every file
+// How long to wait for the internet before showing the saved copy instead
+const WAIT_MS = 3000;
+
+// First time (and whenever sw.js changes): save a copy of every file.
+// "no-cache" makes sure these are the newest files, not ones the browser kept from earlier.
 self.addEventListener("install", function (event) {
-  event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(FILES); }));
+  event.waitUntil(caches.open(CACHE).then(function (cache) {
+    return cache.addAll(FILES.map(function (file) { return new Request(file, { cache: "no-cache" }); }));
+  }));
   self.skipWaiting();
 });
 
@@ -16,32 +22,34 @@ self.addEventListener("activate", function (event) {
   event.waitUntil(self.clients.claim());
 });
 
-// How long to wait for the internet before showing the saved copy instead
-const WAIT_MS = 3000;
-
 // Every time a file is needed: try the internet, keep the fresh copy, fall back to the saved one
 self.addEventListener("fetch", function (event) {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== location.origin) return;
 
-  // The saved copy of this file (for the app's page, the saved app), or nothing
+  // The app has one page. However it was opened (even from a link with "?..." added),
+  // its copy is always saved and looked up under "./", so there is only ever one copy.
+  const isPage = request.mode === "navigate";
+  const savedAs = isPage ? "./" : request;
+
   function savedCopy() {
-    return caches.match(request, { ignoreSearch: true }).then(function (saved) {
-      if (saved) return saved;
-      if (request.mode === "navigate") return caches.match("./");
-    });
+    return isPage ? caches.match("./") : caches.match(request, { ignoreSearch: true });
   }
 
   // Ask the website for the file. "no-cache" makes the browser check for a newer version
-  // instead of reusing one it fetched a few minutes ago. A good answer is also saved for
-  // offline use; waitUntil keeps the helper running until that's done.
+  // instead of reusing one it fetched a few minutes ago. A good answer is copied for saving.
+  let saving = Promise.resolve();
   const fromInternet = fetch(request, { cache: "no-cache" }).then(function (response) {
     if (response.ok) {
       const copy = response.clone();
-      event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.put(request, copy); }));
+      saving = caches.open(CACHE).then(function (cache) { return cache.put(savedAs, copy); });
     }
     return response;
   });
+
+  // Keep the helper running until the fresh copy is saved, even if the saved copy was
+  // already shown because the internet was slow. (This must be set up straight away.)
+  event.waitUntil(fromInternet.then(function () { return saving; }).catch(function () {}));
 
   event.respondWith(new Promise(function (resolve) {
     let answered = false;
@@ -51,15 +59,24 @@ self.addEventListener("fetch", function (event) {
         resolve(response);
       }
     }
+
     // If the internet is slow (weak signal), show the saved copy after a few seconds.
     // If there's no saved copy yet, keep waiting for the internet.
     const timer = setTimeout(function () { savedCopy().then(answer); }, WAIT_MS);
+
     fromInternet
       .then(function (response) {
         clearTimeout(timer);
-        answer(response);
+        if (response.ok || response.type === "opaqueredirect") {
+          answer(response);
+        } else {
+          // The website answered with an error page (for example 404 if the site is
+          // moved or switched off): show the saved app instead, if there is one
+          savedCopy().then(function (saved) { answer(saved || response); });
+        }
       })
       .catch(function () {
+        // No internet at all
         clearTimeout(timer);
         savedCopy().then(function (saved) { answer(saved || Response.error()); });
       });

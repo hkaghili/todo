@@ -269,7 +269,7 @@
       them if you don't visit for a while.
     </p>
     <form id="add-form">
-      <input type="text" id="new-task" placeholder="Type a task..." autofocus>
+      <input type="text" id="new-task" placeholder="Type a task..." aria-label="New task" autofocus>
       <button type="submit" class="add">Add</button>
     </form>
     <ul id="task-list"></ul>
@@ -359,13 +359,16 @@
     // A task's time is saved as text like "2026-12-15T14:00", in this device's local time.
 
     // Does this text look like a real date and time, such as "2026-12-15T14:00"?
-    // (The year must have 4 digits from 1000 on, so typing mistakes aren't saved.)
+    // The year must have 4 digits from 1000 on, the day must exist in that month
+    // (no 31 February), and nothing may follow the time, so typing mistakes aren't saved.
     function isTime(when) {
-      const m = typeof when === "string" && when.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+      const m = typeof when === "string" &&
+        when.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(:\d{2}(\.\d+)?)?$/);
       if (!m) return false;
-      const n = m.slice(1).map(Number);
-      return n[0] >= 1000 && n[1] >= 1 && n[1] <= 12 && n[2] >= 1 && n[2] <= 31 &&
-        n[3] <= 23 && n[4] <= 59;
+      const n = m.slice(1, 6).map(Number);
+      if (n[0] < 1000 || n[3] > 23 || n[4] > 59) return false;
+      const day = new Date(n[0], n[1] - 1, n[2]);
+      return day.getFullYear() === n[0] && day.getMonth() === n[1] - 1 && day.getDate() === n[2];
     }
 
     // Does this task have a proper date and time?
@@ -386,11 +389,15 @@
         "T" + two(date.getHours()) + ":" + two(date.getMinutes());
     }
 
-    // "2026-12-15T14:00" → "Mon 15 Dec, 2:00 pm" (written the way this device's language does)
+    // "2026-12-15T14:00" → "Tue, Dec 15, 2:00 PM" (written the way this device's language does).
+    // The year is added when it isn't this year, so a mistyped year is easy to spot.
     function niceTime(when) {
-      return toDate(when).toLocaleString(undefined, {
+      const date = toDate(when);
+      const options = {
         weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"
-      });
+      };
+      if (date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+      return date.toLocaleString(undefined, options);
     }
 
     // A link that opens Google Calendar with this task filled in as a 1-hour event.
@@ -410,29 +417,36 @@
         "&details=" + encodeURIComponent("From My Todo List");
     }
 
-    // Which task's date-and-time box is open (null when none is), and the time picked in it
-    // so far. That way a picked time isn't lost if the list is redrawn before Save is pressed.
+    // Which task's date-and-time box is open (null when none is), the time picked in it so
+    // far, and whether its "please choose" message is showing. That way nothing is lost if
+    // the list is redrawn (for example by another tab) before Save is pressed.
     let editingId = null;
     let editingValue = null;
+    let editingProblem = false;
 
     function openEditor(id) {
       editingId = id;
       editingValue = null;
+      editingProblem = false;
       show();
     }
 
     function closeEditor() {
       editingId = null;
       editingValue = null;
+      editingProblem = false;
       show();
     }
 
-    // Put keyboard focus back on a task's 📅 button after the list is redrawn
-    function focusCalendarButton(id) {
-      const button = Array.from(list.querySelectorAll("button.calendar")).find(function (b) {
-        return b.dataset.id === String(id);
+    // Put keyboard focus on one of a task's controls after the list is redrawn.
+    // "kind" says which: "tick", "calendar", "delete", "link", "picker", "save", "remove"
+    // or "cancel" (each control is marked with data-kind).
+    function focusInRow(id, kind) {
+      const row = Array.from(list.children).find(function (li) {
+        return li.dataset.id === String(id);
       });
-      if (button) button.focus();
+      const control = row && row.querySelector('[data-kind="' + kind + '"]');
+      if (control) control.focus();
     }
 
     // The box for choosing a task's date and time
@@ -442,6 +456,7 @@
 
       const picker = document.createElement("input");
       picker.type = "datetime-local";
+      picker.dataset.kind = "picker";
       picker.setAttribute("aria-label", "Date and time for: " + task.text);
       if (editingValue !== null) {
         picker.value = editingValue;   // what was picked before the list was redrawn
@@ -455,11 +470,13 @@
       picker.addEventListener("input", function () { editingValue = picker.value; });
       picker.addEventListener("change", function () { editingValue = picker.value; });
 
-      // Shown if Save is pressed without a proper date and time
+      // Shown if Save is pressed without a proper date and time.
+      // role="alert" makes screen readers read it out as soon as it appears.
       const problem = document.createElement("div");
       problem.className = "when-problem";
+      problem.setAttribute("role", "alert");
       problem.textContent = "Please choose a full date and time (with a 4-digit year).";
-      problem.hidden = true;
+      problem.hidden = !editingProblem;
 
       // Change this task's time (or remove it when "when" is null), then close the box
       function setTime(when) {
@@ -471,19 +488,22 @@
         }
         editingId = null;
         editingValue = null;
+        editingProblem = false;
         save();
         show();
-        focusCalendarButton(task.id);
+        focusInRow(task.id, "calendar");
       }
 
       const saveButton = document.createElement("button");
       saveButton.className = "save";
+      saveButton.dataset.kind = "save";
       saveButton.textContent = "Save";
       saveButton.addEventListener("click", function () {
         const when = picker.value.slice(0, 16);
         if (isTime(when)) {
           setTime(when);
         } else {
+          editingProblem = true;
           problem.hidden = false;
           picker.focus();
         }
@@ -493,16 +513,18 @@
       if (hasTime(task)) {
         const removeButton = document.createElement("button");
         removeButton.className = "remove";
+        removeButton.dataset.kind = "remove";
         removeButton.textContent = "Remove time";
         removeButton.addEventListener("click", function () { setTime(null); });
         box.appendChild(removeButton);
       }
 
       const cancelButton = document.createElement("button");
+      cancelButton.dataset.kind = "cancel";
       cancelButton.textContent = "Cancel";
       cancelButton.addEventListener("click", function () {
         closeEditor();
-        focusCalendarButton(task.id);
+        focusInRow(task.id, "calendar");
       });
       box.append(cancelButton, problem);
 
@@ -527,13 +549,22 @@
 
     // Redraw the list on the page
     function show() {
+      // Remember which control had keyboard focus, so it can be put back after redrawing
+      // (after ticking a task, or when another tab changes the list)
+      const focused = document.activeElement;
+      const focusedRow = focused && list.contains(focused) ? focused.closest("li") : null;
+      const focusedId = focusedRow ? focusedRow.dataset.id : null;
+      const focusedKind = focusedRow ? focused.dataset.kind : null;
+
       list.innerHTML = "";
       tasks.forEach(function (task) {
         const item = document.createElement("li");
+        item.dataset.id = task.id;
         if (task.done) item.className = "done";
 
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
+        checkbox.dataset.kind = "tick";
         checkbox.checked = task.done;
         checkbox.addEventListener("change", function () {
           // Start from the latest saved list, so changes made in another tab aren't lost
@@ -549,8 +580,10 @@
 
         const deleteButton = document.createElement("button");
         deleteButton.className = "delete";
+        deleteButton.dataset.kind = "delete";
         deleteButton.textContent = "✕";
         deleteButton.title = "Delete this task";
+        deleteButton.setAttribute("aria-label", "Delete: " + task.text);
         deleteButton.addEventListener("click", function () {
           if (!confirm('Delete "' + task.text + '"?')) return;
 
@@ -566,6 +599,10 @@
 
             save();
             show();
+
+            // Keep keyboard users where they were: on the next task's ✕, or the one before
+            const nearby = list.children[position] || list.children[position - 1];
+            if (nearby) nearby.querySelector('[data-kind="delete"]').focus();
           }, 0);
         });
 
@@ -578,17 +615,16 @@
         calendarButton.className = "calendar";
         calendarButton.textContent = "📅";
         calendarButton.title = "Set a date and time";
-        calendarButton.dataset.id = task.id;
+        calendarButton.dataset.kind = "calendar";
         calendarButton.setAttribute("aria-label", "Set a date and time for: " + task.text);
         calendarButton.setAttribute("aria-expanded", editingId === task.id ? "true" : "false");
         calendarButton.addEventListener("click", function () {
           if (editingId === task.id) {
             closeEditor();
-            focusCalendarButton(task.id);
+            focusInRow(task.id, "calendar");
           } else {
             openEditor(task.id);
-            const picker = list.querySelector(".when-editor input");
-            if (picker) picker.focus();
+            focusInRow(task.id, "picker");
           }
         });
 
@@ -602,6 +638,7 @@
           link.href = googleLink(task);
           link.target = "_blank";
           link.rel = "noopener";
+          link.dataset.kind = "link";
           link.textContent = "Add to Google Calendar";
           when.append(niceTime(task.when), link);
           item.appendChild(when);
@@ -612,6 +649,8 @@
         list.appendChild(item);
       });
       emptyMessage.style.display = tasks.length === 0 ? "block" : "none";
+
+      if (focusedId !== null && focusedKind) focusInRow(focusedId, focusedKind);
     }
 
     // Add a new task when you press Return or click "Add"
