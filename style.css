@@ -1,0 +1,238 @@
+/* THE LOOK for My Todo List: colors, sizes and spacing. Linked from index.html. */
+
+body {
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-size: 20px;
+  background: #f4f1ea;
+  color: #222;
+  margin: 0;
+  padding: 40px 16px;
+}
+.card {
+  max-width: 560px;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 12px;
+  padding: 28px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+h1 {
+  margin: 0 0 20px;
+  font-size: 32px;
+  color: #1f5fbf;
+}
+form {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+input[type="text"] {
+  flex: 1;
+  min-width: 0;   /* lets the box shrink on narrow phone screens, so Add stays inside */
+  font-size: 20px;
+  padding: 10px 12px;
+  border: 2px solid #ccc;
+  border-radius: 8px;
+}
+input[type="text"]:focus {
+  outline: none;
+  border-color: #2b7a4b;
+}
+button.add {
+  flex: none;   /* never squash the Add button */
+  font-size: 20px;
+  padding: 10px 20px;
+  background: #2b7a4b;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+li {
+  display: flex;
+  flex-wrap: wrap;   /* lets the date and time sit on their own line under the task */
+  align-items: center;
+  gap: 14px;
+  padding: 12px 4px;
+  border-bottom: 1px solid #eee;
+}
+li input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+li label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+}
+li span {
+  flex: 1;
+  word-break: break-word;
+}
+li.done span {
+  text-decoration: line-through;
+  color: #999;
+}
+button.delete {
+  font-size: 20px;
+  background: none;
+  border: none;
+  color: #b33;
+  cursor: pointer;
+  padding: 4px 8px;
+  min-width: 44px;   /* big enough to tap with a finger */
+  min-height: 44px;
+}
+button.calendar {
+  font-size: 20px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 8px;
+  min-width: 44px;
+  min-height: 44px;
+}
+/* The date and time under a task, and the box for choosing it.
+   The left margin lines them up with the task's words. */
+.when {
+  flex-basis: 100%;
+  min-width: 0;
+  box-sizing: border-box;   /* the indent counts inside the width, so it can't stick out */
+  margin-top: -6px;
+  padding-left: 38px;
+  font-size: 16px;
+  color: #555;
+}
+li.done .when {
+  color: #999;
+}
+.when a {
+  margin-left: 12px;
+  color: #1f5fbf;
+}
+.when-editor {
+  flex-basis: 100%;
+  min-width: 0;   /* fit the card, even if the date picker would like to be wider */
+  box-sizing: border-box;
+  padding-left: 38px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.when-editor input {
+  min-width: 0;   /* may shrink to fit a narrow screen */
+  max-width: 100%;
+  box-sizing: border-box;
+  font-size: 16px;   /* 16px or more stops the iPhone from zooming in */
+  padding: 8px;
+  border: 2px solid #ccc;
+  border-radius: 8px;
+}
+.when-editor button {
+  font-size: 17px;
+  padding: 8px 14px;
+  min-height: 44px;
+  background: #fff;
+  color: #222;
+  border: 2px solid #ccc;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.when-editor button.save {
+  background: #2b7a4b;
+  border-color: #2b7a4b;
+  color: #fff;
+}
+.when-editor button.remove {
+  color: #b33;
+  border-color: #e5b5b5;
+}
+.when-problem {
+  flex-basis: 100%;
+  color: #8a1c1c;
+  font-size: 16px;
+}
+/* Tip shown in an iPhone's Safari: add the app to the Home Screen first */
+.tip {
+  background: #eaf1fb;
+  color: #1f3f75;
+  border: 1px solid #c5d6f0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 0 0 20px;
+  font-size: 17px;
+}
+.empty {
+  color: #888;
+  text-align: center;
+  padding: 20px 0;
+}
+.warning {
+  display: none;
+  background: #fdecea;
+  color: #8a1c1c;
+  border: 1px solid #f5c2c0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  font-size: 17px;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+button.whatsapp {
+  font-size: 18px;
+  padding: 8px 18px;
+  background: #25d366;
+  color: #fff;
+  border: 2px solid #25d366;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button.print {
+  font-size: 18px;
+  padding: 8px 18px;
+  background: #fff;
+  color: #1f5fbf;
+  border: 2px solid #1f5fbf;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* On narrow phone screens, use less empty space around the card */
+@media (max-width: 480px) {
+  body {
+    padding: 16px 10px;
+  }
+  .card {
+    padding: 20px 16px;
+  }
+}
+
+/* When printing: hide the typing box and buttons, keep just the list */
+@media print {
+  body {
+    background: #fff;
+    padding: 0;
+  }
+  .card {
+    box-shadow: none;
+    padding: 0;
+  }
+  form, button.delete, button.calendar, .when-editor, .when a, .actions, .warning, .tip, .no-print {
+    display: none !important;
+  }
+}
