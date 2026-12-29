@@ -6,6 +6,7 @@ const input = document.getElementById("new-task");
 const list = document.getElementById("task-list");
 const emptyMessage = document.getElementById("empty-message");
 const saveWarning = document.getElementById("save-warning");
+const clearButton = document.getElementById("clear-completed");
 
 // Load saved tasks from this browser (or start with an empty list).
 // Anything that doesn't look like a task is skipped, so odd saved data can't break the page.
@@ -368,6 +369,8 @@ function show() {
     list.appendChild(item);
   });
   emptyMessage.style.display = tasks.length === 0 ? "block" : "none";
+  // "Clear completed" only shows when at least one task is ticked
+  if (clearButton) clearButton.hidden = !tasks.some(function (task) { return task.done; });
 
   if (focusedId !== null && focusedKind) focusInRow(focusedId, focusedKind);
 }
@@ -400,6 +403,41 @@ document.getElementById("share-whatsapp").addEventListener("click", function () 
   });
   window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank");
 });
+
+// Delete all ticked tasks in one go, after asking first
+function clearCompleted() {
+  // Remember which tasks were ticked when the question was asked
+  const ticked = tasks.filter(function (task) { return task.done; }).map(function (task) {
+    return task.id;
+  });
+  if (ticked.length === 0) return;
+  const count = ticked.length;
+  if (!confirm("Delete " + count + " completed task" + (count === 1 ? "" : "s") + "?")) return;
+
+  // As with the ✕: wait a moment so the browser can catch up on changes made in another
+  // tab while the question was on screen, then start again from the latest saved list.
+  setTimeout(function () {
+    reload();
+
+    // Only delete the tasks the question was about, and only if they are still ticked
+    tasks = tasks.filter(function (task) {
+      return !(task.done && ticked.includes(task.id));
+    });
+
+    save();
+    show();
+
+    // Keep keyboard users nearby: on this button if it's still showing (another tab
+    // ticked more tasks meanwhile), otherwise on "Print list" next to it
+    const printButton = document.querySelector("button.print");
+    if (!clearButton.hidden) clearButton.focus();
+    else if (printButton) printButton.focus();
+  }, 0);
+}
+
+// A phone's saved offline copy can mix an older index.html (without this button) with
+// this script, so only hook it up if the button is there. Then the rest still works.
+if (clearButton) clearButton.addEventListener("click", clearCompleted);
 
 show();
 

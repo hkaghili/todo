@@ -1,5 +1,11 @@
 /* THE LOOK for My Todo List: colors, sizes and spacing. Linked from index.html. */
 
+/* Anything marked "hidden" (like Clear completed when nothing is ticked) stays hidden,
+   even if a rule below gives it a display setting */
+[hidden] {
+  display: none !important;
+}
+
 body {
   font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
   font-size: 20px;
@@ -42,8 +48,8 @@ button.add {
   flex: none;   /* never squash the Add button */
   font-size: 20px;
   padding: 10px 20px;
-  background: #2b7a4b;
-  color: #fff;
+  background: red;
+  color: black;
   border: none;
   border-radius: 8px;
   cursor: pointer;
@@ -208,6 +214,16 @@ button.print {
   background: #fff;
   color: #1f5fbf;
   border: 2px solid #1f5fbf;
+  border-radius: 8px;
+  cursor: pointer;
+}
+/* Red like the ✕, because it deletes. Only shown when some tasks are ticked. */
+button.clear {
+  font-size: 18px;
+  padding: 8px 18px;
+  background: #fff;
+  color: #b33;
+  border: 2px solid #b33;
   border-radius: 8px;
   cursor: pointer;
 }
