@@ -7,6 +7,7 @@
   --card-edge: transparent;   /* a thin line around the card (only needed in dark mode) */
   --shadow: rgba(0, 0, 0, 0.08);
   --text: #24332A;
+  --edge: black;              /* the 2px outline on Add, WhatsApp and the typing box */
   --accent: #3F6B4F;          /* sage green: title, buttons, links */
   --on-accent: #fff;          /* words on sage green buttons */
   --done: #66736A;            /* completed tasks */
@@ -23,28 +24,32 @@
   --warning-border: #f5c2c0;
 }
 /* ...and dark mode swaps in these. The switch (or the device's own setting, until the
-   switch is used) puts data-theme="dark" on the page. */
-:root[data-theme="dark"] {
-  color-scheme: dark;         /* checkboxes, the date picker and scrollbars go dark too */
-  --page: #1B201D;
-  --card: #252B27;
-  --card-edge: #3A423C;
-  --shadow: rgba(0, 0, 0, 0.4);
-  --text: #E6EAE4;
-  --accent: #8FBF9C;
-  --on-accent: #15201A;
-  --done: #8E9A91;
-  --muted: #B4BDB6;
-  --line: #3A423C;
-  --field-border: #56605A;
-  --tip-bg: #22352A;
-  --tip-border: #3D5A47;
-  --danger: #E88A8A;
-  --danger-border: #7A3B3B;
-  --problem: #F4C0BD;
-  --warning-bg: #3D2222;
-  --warning-text: #F4C0BD;
-  --warning-border: #7A3B3B;
+   switch is used) puts data-theme="dark" on the page. "screen" means only on screen:
+   printing always uses the light colours above, so the words are dark on white paper. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;       /* checkboxes, the date picker and scrollbars go dark too */
+    --page: #1B201D;
+    --card: #252B27;
+    --card-edge: #3A423C;
+    --shadow: rgba(0, 0, 0, 0.4);
+    --text: #E6EAE4;
+    --edge: #E6EAE4;          /* black wouldn't show on the dark card */
+    --accent: #8FBF9C;
+    --on-accent: #15201A;
+    --done: #8E9A91;
+    --muted: #B4BDB6;
+    --line: #3A423C;
+    --field-border: #56605A;
+    --tip-bg: #22352A;
+    --tip-border: #3D5A47;
+    --danger: #E88A8A;
+    --danger-border: #7A3B3B;
+    --problem: #F4C0BD;
+    --warning-bg: #3D2222;
+    --warning-text: #F4C0BD;
+    --warning-border: #7A3B3B;
+  }
 }
 
 /* Anything marked "hidden" (like Clear completed when nothing is ticked) stays hidden,
@@ -90,10 +95,11 @@ button, input {
   box-sizing: border-box;   /* the padding counts inside the width */
   min-width: 0;   /* lets the card shrink on narrow phone screens */
   background: var(--card);
-  border: 1px solid var(--card-edge);
   border-radius: 12px;
   padding: 28px;
-  box-shadow: 0 2px 10px var(--shadow);
+  /* A soft shadow, plus a thin edge drawn as a shadow too, so it takes up no space
+     (the edge is see-through in light mode) */
+  box-shadow: 0 0 0 1px var(--card-edge), 0 2px 10px var(--shadow);
   /* The parts of the card (title, typing box, list, buttons) stack top to bottom,
      24px apart. Their own margins are 0, because in flexbox margins add to the gap. */
   display: flex;
@@ -135,7 +141,7 @@ input[type="text"] {
   padding: 10px 12px;
   background: var(--card);
   color: var(--text);
-  border: 2px solid var(--field-border);
+  border: 2px solid var(--edge);
   border-radius: 8px;
 }
 input[type="text"]:focus {
@@ -148,7 +154,7 @@ button.add {
   padding: 10px 20px;
   background: var(--accent);
   color: var(--on-accent);
-  border: 2px solid black;
+  border: 2px solid var(--edge);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -310,7 +316,7 @@ button.whatsapp {
   padding: 8px 18px;
   background: #25d366;
   color: #fff;
-  border: 2px solid black;
+  border: 2px solid var(--edge);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -346,17 +352,6 @@ button.clear {
 
 /* When printing: hide the typing box and buttons, keep just the list */
 @media print {
-  /* Always print in light colours, so the words are dark on the white paper */
-  :root[data-theme="dark"] {
-    color-scheme: light;
-    --card: #fff;
-    --card-edge: transparent;
-    --text: #24332A;
-    --accent: #3F6B4F;
-    --done: #66736A;
-    --muted: #555;
-    --line: #eee;
-  }
   body {
     background: #fff;
     padding: 0;

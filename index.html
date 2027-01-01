@@ -25,6 +25,8 @@
         theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       }
       document.documentElement.dataset.theme = theme;
+      // The phone's top bar too (the same colours are in script.js)
+      if (theme === "dark") document.querySelector('meta[name="theme-color"]').content = "#1B201D";
     }
   </script>
 

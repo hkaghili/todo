@@ -254,18 +254,22 @@ function makeEditor(task) {
 }
 
 // If the list is changed in another tab, pick up those changes here
+// (and light or dark mode, if it was switched there)
 window.addEventListener("storage", function (event) {
   if (event.key === "my-tasks") {
     reload();
     show();
   }
+  if (event.key === "my-theme") applyTheme();
 });
 
 // If this page comes back with the Back button, it may be showing an old list
+// (or the old light or dark mode)
 window.addEventListener("pageshow", function (event) {
   if (event.persisted) {
     reload();
     show();
+    applyTheme();
   }
 });
 
@@ -445,6 +449,24 @@ if (clearButton) clearButton.addEventListener("click", clearCompleted);
 // The choice is saved as "my-theme" (separate from the tasks), and a small script at the
 // top of index.html uses it to pick the colours before the page is drawn.
 
+const deviceDark = window.matchMedia("(prefers-color-scheme: dark)");
+let unsavedTheme = null;   // a choice that couldn't be saved (e.g. in a private window)
+
+// Use the saved choice. Without one, follow the device's own light/dark setting.
+function applyTheme() {
+  let theme = unsavedTheme;
+  if (!theme) {
+    try {
+      theme = localStorage.getItem("my-theme");
+    } catch (e) {
+      theme = null;
+    }
+  }
+  if (theme !== "dark" && theme !== "light") theme = deviceDark.matches ? "dark" : "light";
+  document.documentElement.dataset.theme = theme;
+  showTheme();
+}
+
 // Make the switch and the phone's top bar match the current mode
 function showTheme() {
   const dark = document.documentElement.dataset.theme === "dark";
@@ -460,16 +482,22 @@ function showTheme() {
 // (Skipped if the page has no switch, e.g. an older index.html saved on a phone.)
 if (themeSwitch) themeSwitch.addEventListener("click", function () {
   const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = theme;
   try {
     localStorage.setItem("my-theme", theme);
+    unsavedTheme = null;
   } catch (e) {
-    // Can't save here (e.g. a private window): it still switches, just isn't remembered
+    unsavedTheme = theme;   // can't save here: it still switches, just isn't remembered
   }
+  document.documentElement.dataset.theme = theme;
   showTheme();
 });
 
-showTheme();
+// If the device changes between light and dark while the app is open (for example at
+// sunset), follow it, unless a choice was made with the switch. (Older phones can't tell
+// us about the change, so this is skipped there.)
+if (deviceDark.addEventListener) deviceDark.addEventListener("change", applyTheme);
+
+applyTheme();
 
 show();
 
