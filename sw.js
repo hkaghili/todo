@@ -4,7 +4,8 @@
 // (Tasks are not kept here: they're saved by script.js in the phone's browser storage.)
 
 const CACHE = "my-todo-list";
-const FILES = ["./", "index.html", "style.css", "script.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const FILES = ["./", "index.html", "style.css", "script.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png",
+  "atkinson-hyperlegible-400.woff2", "atkinson-hyperlegible-700.woff2"];
 
 // How long to wait for the internet before showing the saved copy instead
 const WAIT_MS = 3000;

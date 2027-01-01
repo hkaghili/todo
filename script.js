@@ -7,6 +7,8 @@ const list = document.getElementById("task-list");
 const emptyMessage = document.getElementById("empty-message");
 const saveWarning = document.getElementById("save-warning");
 const clearButton = document.getElementById("clear-completed");
+const themeSwitch = document.getElementById("theme-switch");
+const themeColor = document.querySelector('meta[name="theme-color"]');
 
 // Load saved tasks from this browser (or start with an empty list).
 // Anything that doesn't look like a task is skipped, so odd saved data can't break the page.
@@ -438,6 +440,36 @@ function clearCompleted() {
 // A phone's saved offline copy can mix an older index.html (without this button) with
 // this script, so only hook it up if the button is there. Then the rest still works.
 if (clearButton) clearButton.addEventListener("click", clearCompleted);
+
+// ---- Light and dark mode ----
+// The choice is saved as "my-theme" (separate from the tasks), and a small script at the
+// top of index.html uses it to pick the colours before the page is drawn.
+
+// Make the switch and the phone's top bar match the current mode
+function showTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  if (themeSwitch) {
+    themeSwitch.textContent = dark ? "☀️" : "🌙";
+    themeSwitch.setAttribute("aria-checked", dark ? "true" : "false");
+    themeSwitch.title = dark ? "Switch to light mode" : "Switch to dark mode";
+  }
+  if (themeColor) themeColor.content = dark ? "#1B201D" : "#3F6B4F";
+}
+
+// Tapping the switch flips between light and dark, and remembers the choice.
+// (Skipped if the page has no switch, e.g. an older index.html saved on a phone.)
+if (themeSwitch) themeSwitch.addEventListener("click", function () {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem("my-theme", theme);
+  } catch (e) {
+    // Can't save here (e.g. a private window): it still switches, just isn't remembered
+  }
+  showTheme();
+});
+
+showTheme();
 
 show();
 

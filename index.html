@@ -12,7 +12,21 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Todo">
-  <meta name="theme-color" content="#1f5fbf">
+  <meta name="theme-color" content="#3F6B4F">
+
+  <!-- LIGHT OR DARK: use the saved choice before the page is drawn, so it doesn't flash
+       white first. With no saved choice, follow the device's own setting.
+       (This has to run here, early. The switch itself is in script.js.) -->
+  <script>
+    {
+      let theme = null;
+      try { theme = localStorage.getItem("my-theme"); } catch (e) {}
+      if (theme !== "dark" && theme !== "light") {
+        theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = theme;
+    }
+  </script>
 
   <!-- THE LOOK: colors, sizes and spacing -->
   <link rel="stylesheet" href="style.css">
@@ -21,7 +35,11 @@
 
   <!-- THE CONTENT: what you see on the page -->
   <div class="card">
-    <h1>My Todo List</h1>
+    <div class="top">
+      <h1>My Todo List</h1>
+      <button type="button" class="theme" id="theme-switch" role="switch" aria-checked="false"
+        aria-label="Dark mode" title="Switch to dark mode">🌙</button>
+    </div>
     <p class="warning" id="save-warning">
       Warning: this browser window isn't letting the list save.
       Your tasks will be lost when you close it. (This often happens in a private window.)
